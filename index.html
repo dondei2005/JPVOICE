@@ -11,19 +11,23 @@
   html, body { height:100%; margin:0; overflow:hidden; }
   body { font-family:-apple-system,"PingFang TC","Hiragino Sans","Noto Sans TC","Microsoft JhengHei",sans-serif; background:#fff; color:#111;
          display:flex; flex-direction:column; height:100dvh; }
-  .half { flex:1; display:flex; flex-direction:column; padding:12px 14px; min-height:0; }
-  #top { transform:rotate(180deg); background:#e7f5ff; padding-top:calc(12px + env(safe-area-inset-bottom)); }  /* 給日本人看的一半，倒過來 */
-  #bot { background:#fff4e6; padding-bottom:calc(12px + env(safe-area-inset-bottom)); }
+  .half { flex:1; display:flex; flex-direction:column; padding:10px 12px; min-height:0; }
+  #top { transform:rotate(180deg); background:#e7f5ff; padding-top:calc(10px + env(safe-area-inset-bottom)); }  /* 給日本人，整塊倒過來 */
+  #bot { background:#fff4e6; padding-bottom:calc(10px + env(safe-area-inset-bottom)); }
   #mid { height:4px; background:#333; flex:none; }
-  .show { flex:1; overflow-y:auto; display:flex; flex-direction:column; justify-content:center; text-align:center; min-height:0; cursor:pointer; }
-  .tr { font-size:34px; font-weight:800; line-height:1.35; color:#000; word-break:break-word; }
-  .tr.wait { font-size:24px; font-weight:400; color:#666; }
-  .tr.err { font-size:22px; font-weight:600; color:#c92a2a; }
-  .tr.hint { font-size:22px; font-weight:400; color:#555; }
-  .mine { font-size:18px; color:#555; margin-top:10px; line-height:1.4; }
-  .again { font-size:17px; color:#555; margin-top:6px; }
-  .big { border:0; border-radius:22px; min-height:92px; width:100%; font-size:30px; font-weight:800; color:#fff; line-height:1.2; flex:none; margin-top:10px; }
-  .big small { display:block; font-size:19px; font-weight:600; opacity:.95; margin-top:4px; }
+  .log { flex:1; overflow-y:auto; min-height:0; display:flex; flex-direction:column; gap:10px; padding:4px 2px; }
+  .hint { color:#444; font-size:22px; line-height:1.5; text-align:center; margin:auto 0; }
+  .b { max-width:86%; padding:10px 14px; border-radius:18px; font-size:28px; font-weight:700; line-height:1.35; word-break:break-word; cursor:pointer; }
+  .b.me { align-self:flex-end; color:#fff; border-bottom-right-radius:6px; }
+  .b.you { align-self:flex-start; background:#fff; color:#000; border:2px solid #999; border-bottom-left-radius:6px; }
+  #bot .b.me { background:#e8590c; }
+  #top .b.me { background:#1864ab; }
+  .b.wait { font-weight:400; color:#777; font-size:22px; }
+  .b.err { font-weight:600; color:#c92a2a; font-size:20px; }
+  .b .sp { font-size:16px; font-weight:400; opacity:.8; margin-left:6px; }
+  .live { font-size:24px; color:#333; text-align:center; min-height:0; padding:2px 6px; }
+  .big { border:0; border-radius:22px; min-height:88px; width:100%; font-size:30px; font-weight:800; color:#fff; line-height:1.2; flex:none; margin-top:8px; }
+  .big small { display:block; font-size:19px; font-weight:600; opacity:.95; margin-top:3px; }
   #bJa { background:#1864ab; }
   #bZh { background:#e8590c; }
   .big.on { background:#c92a2a !important; animation:pulse 1.1s infinite; }
@@ -32,39 +36,32 @@
 </style>
 </head>
 <body>
-  <!-- 上半部：日本人（整塊轉 180°） -->
+  <!-- 上半部：日本人（整塊轉 180°）。右邊＝日本人自己說的，左邊＝我的話翻成日文 -->
   <section class="half" id="top">
-    <div class="show" id="showJa">
-      <div class="tr hint" id="trJa">下のボタンを押して、日本語で話してください。</div>
-      <div class="mine" id="mineJa"></div>
-      <div class="again" id="againJa"></div>
-    </div>
+    <div class="log" id="logJa"><div class="hint">下のボタンを押して、日本語で話してください。</div></div>
+    <div class="live" id="liveJa"></div>
     <button class="big" id="bJa">🎤 日本語で話す<small>中国語に翻訳します</small></button>
   </section>
   <div id="mid"></div>
-  <!-- 下半部：我（正向） -->
+  <!-- 下半部：我（正向）。右邊＝我說的中文，左邊＝對方的話翻成中文 -->
   <section class="half" id="bot">
-    <div class="show" id="showZh">
-      <div class="tr hint" id="trZh">按下面的按鈕，說中文。<br>日文會出現在上面給對方看。</div>
-      <div class="mine" id="mineZh"></div>
-      <div class="again" id="againZh"></div>
-    </div>
+    <div class="log" id="logZh"><div class="hint">按下面的按鈕說中文，<br>日文會出現在上面給對方看。</div></div>
+    <div class="live" id="liveZh"></div>
     <button class="big" id="bZh">🎤 我說中文<small>翻成日文</small></button>
   </section>
 
 <script>
 const $ = id => document.getElementById(id);
-// 我說中文 → 日文顯示在上半部（對方看）；日本人說日文 → 中文顯示在下半部（我看）
 const MODES = {
-  zh: { rec:"zh-TW", pair:"zh-TW|ja", say:"ja-JP", btn:$("bZh"), mine:$("mineZh"), outTr:$("trJa"), outAgain:$("againJa"), outShow:$("showJa"),
+  zh: { rec:"zh-TW", pair:"zh-TW|ja", say:"ja-JP", btn:$("bZh"), live:$("liveZh"), selfLog:$("logZh"), otherLog:$("logJa"),
         idle:'🎤 我說中文<small>翻成日文</small>', listen:'● 正在聽…<small>說完再按一下</small>',
-        mineLbl:"我說：", wait:"翻訳中…", again:"🔊 タップでもう一度", fail:"翻訳できませんでした" },
-  ja: { rec:"ja-JP", pair:"ja|zh-TW", say:"zh-TW", btn:$("bJa"), mine:$("mineJa"), outTr:$("trZh"), outAgain:$("againZh"), outShow:$("showZh"),
+        wait:"翻訳中…", fail:"翻訳できませんでした",
+        err:{ "not-allowed":"請允許使用麥克風", "service-not-allowed":"請允許使用麥克風", "no-speech":"沒有聽到聲音，請再按一次", "network":"需要網路才能使用", x:"沒有聽清楚，請再按一次" } },
+  ja: { rec:"ja-JP", pair:"ja|zh-TW", say:"zh-TW", btn:$("bJa"), live:$("liveJa"), selfLog:$("logJa"), otherLog:$("logZh"),
         idle:'🎤 日本語で話す<small>中国語に翻訳します</small>', listen:'● 聞いています…<small>終わったらもう一度押す</small>',
-        mineLbl:"あなた：", wait:"翻譯中…", again:"🔊 點一下再念一次", fail:"翻譯失敗，請確認有網路再試一次" },
+        wait:"翻譯中…", fail:"翻譯失敗，請確認有網路再試一次",
+        err:{ "not-allowed":"マイクを許可してください", "service-not-allowed":"マイクを許可してください", "no-speech":"聞こえませんでした。もう一度押してください", "network":"ネット接続が必要です", x:"聞き取れませんでした。もう一度押してください" } },
 };
-const errMsg = { zh:{}, ja:{} };
-function note(m, text) { m.mine.textContent = text; }
 
 // ── 朗讀 ──
 let voices = [];
@@ -92,54 +89,62 @@ async function translate(text, pair) {
   if (+j.responseStatus !== 200 || !t || /MYMEMORY WARNING/i.test(t)) throw new Error();
   return t;
 }
-const last = { zh:"", ja:"" };   // 最近一次譯文（點畫面重念）
+
+// ── 對話泡泡 ──
+function bubble(log, cls, text) {
+  const h = log.querySelector(".hint"); if (h) h.remove();
+  const d = document.createElement("div"); d.className = "b " + cls; d.textContent = text;
+  log.appendChild(d); log.scrollTop = log.scrollHeight;
+  return d;
+}
+function setSpeak(el, text, lang) {
+  const s = document.createElement("span"); s.className = "sp"; s.textContent = "🔊"; el.appendChild(s);
+  el.onclick = () => { unlock(); speak(text, lang); };
+}
 async function handle(key, text) {
   const m = MODES[key];
-  note(m, m.mineLbl + text);
-  m.outTr.className = "tr wait"; m.outTr.textContent = m.wait; m.outAgain.textContent = "";
+  const mine = bubble(m.selfLog, "me", text);              // 自己那半：右邊，自己說的原文
+  const theirs = bubble(m.otherLog, "you wait", m.wait);   // 對方那半：左邊，翻譯
   try {
     const t = await translate(text, m.pair);
-    m.outTr.className = "tr"; m.outTr.textContent = t; m.outAgain.textContent = m.again;
-    last[key] = t; speak(t, m.say);
+    theirs.className = "b you"; theirs.textContent = t;
+    setSpeak(theirs, t, m.say); setSpeak(mine, t, m.say);  // 點任一個泡泡都會念譯文
+    m.otherLog.scrollTop = m.otherLog.scrollHeight;
+    speak(t, m.say);
   } catch {
-    m.outTr.className = "tr err"; m.outTr.textContent = m.fail;
+    theirs.className = "b you err"; theirs.textContent = m.fail;
   }
 }
-$("showJa").onclick = () => { if (last.zh) { unlock(); speak(last.zh, "ja-JP"); } };
-$("showZh").onclick = () => { if (last.ja) { unlock(); speak(last.ja, "zh-TW"); } };
 
 // ── 語音辨識 ──
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null, curKey = null, heard = "", failed = false;
-const FAIL = {
-  zh: { "not-allowed":"請允許使用麥克風", "service-not-allowed":"請允許使用麥克風", "no-speech":"沒有聽到聲音，請再按一次", "network":"需要網路才能使用", "x":"沒有聽清楚，請再按一次" },
-  ja: { "not-allowed":"マイクを許可してください", "service-not-allowed":"マイクを許可してください", "no-speech":"聞こえませんでした。もう一度押してください", "network":"ネット接続が必要です", "x":"聞き取れませんでした。もう一度押してください" },
-};
 function resetBtns() { for (const k in MODES) { MODES[k].btn.classList.remove("on"); MODES[k].btn.innerHTML = MODES[k].idle; MODES[k].btn.disabled = false; } }
 if (SR) {
   rec = new SR(); rec.interimResults = true; rec.continuous = false;
-  rec.onresult = e => { heard = ""; for (const r of e.results) heard += r[0].transcript; if (curKey) note(MODES[curKey], MODES[curKey].mineLbl + heard); };
-  rec.onerror = e => { failed = true; if (curKey) note(MODES[curKey], FAIL[curKey][e.error] || FAIL[curKey].x); };
+  rec.onresult = e => { heard = ""; for (const r of e.results) heard += r[0].transcript; if (curKey) MODES[curKey].live.textContent = heard; };
+  rec.onerror = e => { failed = true; if (curKey) MODES[curKey].live.textContent = MODES[curKey].err[e.error] || MODES[curKey].err.x; };
   rec.onend = () => {
     const k = curKey; curKey = null; resetBtns();
     const text = heard.trim();
-    if (k && text) handle(k, text);
-    else if (k && !failed) note(MODES[k], FAIL[k]["no-speech"]);
+    if (k && text) { MODES[k].live.textContent = ""; handle(k, text); }
+    else if (k && !failed) MODES[k].live.textContent = MODES[k].err["no-speech"];
   };
 } else {
   for (const k in MODES) MODES[k].btn.disabled = true;
-  $("trZh").textContent = "這個瀏覽器不能語音輸入。iPhone 請用 Safari，Android 請用 Chrome。";
+  $("liveZh").textContent = "這個瀏覽器不能語音輸入。iPhone 請用 Safari，Android 請用 Chrome。";
 }
 function press(key) {
   if (!rec) return;
   unlock();
   if (curKey) { rec.stop(); return; }   // 正在聽 → 再按一下結束
   if ("speechSynthesis" in window) speechSynthesis.cancel();
-  const m = MODES[key]; curKey = key; heard = ""; failed = false; note(m, "");
+  const m = MODES[key]; curKey = key; heard = ""; failed = false;
+  for (const k in MODES) MODES[k].live.textContent = "";
   rec.lang = m.rec;
   for (const k in MODES) if (k !== key) MODES[k].btn.disabled = true;
   m.btn.classList.add("on"); m.btn.innerHTML = m.listen;
-  try { rec.start(); } catch { curKey = null; resetBtns(); note(m, FAIL[key].x); }
+  try { rec.start(); } catch { curKey = null; resetBtns(); m.live.textContent = m.err.x; }
 }
 $("bZh").onclick = () => press("zh");
 $("bJa").onclick = () => press("ja");
