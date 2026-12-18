@@ -25,6 +25,16 @@
   .b.wait { font-weight:400; color:#777; font-size:22px; }
   .b.err { font-weight:600; color:#c92a2a; font-size:20px; }
   .b .sp { font-size:16px; font-weight:400; opacity:.8; margin-left:6px; }
+  .guide { color:#111; font-size:23px; line-height:1.5; margin:0; padding:4px 4px; text-align:left; }
+  .guide h3 { margin:0 0 4px; font-size:26px; text-align:center; }
+  .guide ol { margin:0; padding-left:1.6em; font-weight:700; }
+  .guide p { margin:6px 0 0; text-align:center; font-size:21px; color:#333; }
+  .steps { display:flex; align-items:stretch; gap:4px; margin-top:6px; flex:none; }
+  .steps .s { flex:1; background:#fff; border:2px solid #adb5bd; border-radius:12px; padding:4px 2px; text-align:center; font-size:18px; font-weight:700; line-height:1.2; color:#555; }
+  .steps .s b { display:block; font-size:22px; }
+  .steps i { align-self:center; font-style:normal; font-size:20px; color:#868e96; }
+  .steps .s.now { background:#ffe066; border-color:#c92a2a; color:#000; animation:blink 1s infinite; }
+  @keyframes blink { 50% { background:#fff3bf; } }
   .live { font-size:24px; color:#333; text-align:center; min-height:0; padding:2px 6px; }
   .big { border:0; border-radius:22px; min-height:88px; width:100%; font-size:30px; font-weight:800; color:#fff; line-height:1.2; flex:none; margin-top:8px; }
   .big small { display:block; font-size:19px; font-weight:600; opacity:.95; margin-top:3px; }
@@ -38,15 +48,20 @@
 <body>
   <!-- 上半部：日本人（整塊轉 180°）。右邊＝日本人自己說的，左邊＝我的話翻成日文 -->
   <section class="half" id="top">
-    <div class="log" id="logJa"><div class="hint">下のボタンを押して、日本語で話してください。</div></div>
+    <div class="log" id="logJa"><div class="hint guide">
+      <h3>📱 使い方（日本語 → 中国語）</h3>
+      <ol><li>下の<span style="color:#1864ab">青いボタン</span>を押す</li><li>日本語で話す</li><li>話し終わったら、もう一度押す<br>→ 中国語に翻訳・読み上げ</li></ol>
+      </div></div>
     <div class="live" id="liveJa"></div>
-    <button class="big" id="bJa">🎤 日本語で話す<small>中国語に翻訳します</small></button>
+    <div class="steps" id="stJa"><div class="s"><b>①</b>押す</div><i>▶</i><div class="s"><b>②</b>話す</div><i>▶</i><div class="s"><b>③</b>もう一度押す<br>＝翻訳</div></div>
+    <button class="big" id="bJa">🎤 押して話す<small>日本語 → 中国語</small></button>
   </section>
   <div id="mid"></div>
   <!-- 下半部：我（正向）。右邊＝我說的中文，左邊＝對方的話翻成中文 -->
   <section class="half" id="bot">
     <div class="log" id="logZh"><div class="hint">按下面的按鈕說中文，<br>日文會出現在上面給對方看。</div></div>
     <div class="live" id="liveZh"></div>
+    <div class="steps" id="stZh"><div class="s"><b>①</b>按一下</div><i>▶</i><div class="s"><b>②</b>說話</div><i>▶</i><div class="s"><b>③</b>再按一下<br>＝翻譯</div></div>
     <button class="big" id="bZh">🎤 我說中文<small>翻成日文</small></button>
   </section>
 
@@ -54,11 +69,11 @@
 const $ = id => document.getElementById(id);
 const MODES = {
   zh: { rec:"zh-TW", pair:"zh-TW|ja", say:"ja-JP", btn:$("bZh"), live:$("liveZh"), selfLog:$("logZh"), otherLog:$("logJa"),
-        idle:'🎤 我說中文<small>翻成日文</small>', listen:'● 正在聽…<small>說完再按一下</small>',
+        idle:'🎤 我說中文<small>翻成日文</small>', listen:'● 正在聽…<small>說完按這裡 → 翻譯</small>',
         wait:"翻訳中…", fail:"翻訳できませんでした",
         err:{ "not-allowed":"請允許使用麥克風", "service-not-allowed":"請允許使用麥克風", "no-speech":"沒有聽到聲音，請再按一次", "network":"需要網路才能使用", x:"沒有聽清楚，請再按一次" } },
   ja: { rec:"ja-JP", pair:"ja|zh-TW", say:"zh-TW", btn:$("bJa"), live:$("liveJa"), selfLog:$("logJa"), otherLog:$("logZh"),
-        idle:'🎤 日本語で話す<small>中国語に翻訳します</small>', listen:'● 聞いています…<small>終わったらもう一度押す</small>',
+        idle:'🎤 押して話す<small>日本語 → 中国語</small>', listen:'● 聞いています…<small>話し終わったら ここを押す → 翻訳</small>',
         wait:"翻譯中…", fail:"翻譯失敗，請確認有網路再試一次",
         err:{ "not-allowed":"マイクを許可してください", "service-not-allowed":"マイクを許可してください", "no-speech":"聞こえませんでした。もう一度押してください", "network":"ネット接続が必要です", x:"聞き取れませんでした。もう一度押してください" } },
 };
@@ -119,7 +134,14 @@ async function handle(key, text) {
 // ── 語音辨識 ──
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null, curKey = null, heard = "", failed = false;
-function resetBtns() { for (const k in MODES) { MODES[k].btn.classList.remove("on"); MODES[k].btn.innerHTML = MODES[k].idle; MODES[k].btn.disabled = false; } }
+// 步驟列：待機亮①，聆聽中亮②③
+const STEPS = { zh:$("stZh"), ja:$("stJa") };
+function setSteps(key, listening) {
+  const s = STEPS[key].querySelectorAll(".s");
+  s.forEach((el, i) => el.classList.toggle("now", listening ? i > 0 : i === 0));
+}
+function resetBtns() { for (const k in MODES) { MODES[k].btn.classList.remove("on"); MODES[k].btn.innerHTML = MODES[k].idle; MODES[k].btn.disabled = false; setSteps(k, false); } }
+resetBtns();
 if (SR) {
   rec = new SR(); rec.interimResults = true; rec.continuous = false;
   rec.onresult = e => { heard = ""; for (const r of e.results) heard += r[0].transcript; if (curKey) MODES[curKey].live.textContent = heard; };
@@ -143,7 +165,7 @@ function press(key) {
   for (const k in MODES) MODES[k].live.textContent = "";
   rec.lang = m.rec;
   for (const k in MODES) if (k !== key) MODES[k].btn.disabled = true;
-  m.btn.classList.add("on"); m.btn.innerHTML = m.listen;
+  m.btn.classList.add("on"); m.btn.innerHTML = m.listen; setSteps(key, true);
   try { rec.start(); } catch { curKey = null; resetBtns(); m.live.textContent = m.err.x; }
 }
 $("bZh").onclick = () => press("zh");
